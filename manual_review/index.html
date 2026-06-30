@@ -1,0 +1,1160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AuNR@SiO2 人工校正</title>
+  <style>
+    :root {
+      --bg: #111827;
+      --panel: #1f2937;
+      --panel2: #243244;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --danger: #f87171;
+      --ok: #34d399;
+      --border: #374151;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    header {
+      height: 96px;
+      display: grid;
+      grid-template-columns: auto minmax(280px, 1fr) 220px auto auto auto minmax(260px, 520px);
+      grid-template-rows: 38px 38px;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: #0f172a;
+    }
+    .brand {
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      grid-column: 1 / -1;
+    }
+    input, button, select {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    input[type="text"] { width: 100%; min-width: 0; }
+    select { min-width: 140px; }
+    button { cursor: pointer; }
+    button {
+      height: 36px;
+      white-space: nowrap;
+      padding: 0 12px;
+    }
+    button.primary { background: #075985; border-color: #0284c7; }
+    button.danger { background: #7f1d1d; border-color: #b91c1c; }
+    button.ok { background: #065f46; border-color: #059669; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    main {
+      display: grid;
+      grid-template-columns: 260px 1fr 420px;
+      height: calc(100vh - 96px);
+      min-height: 0;
+      overflow: hidden;
+    }
+    aside, section {
+      border-right: 1px solid var(--border);
+      overflow: auto;
+    }
+    section {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+    aside { background: var(--panel); }
+    .right { border-right: 0; background: var(--panel); }
+    .panel-title {
+      padding: 12px;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--panel);
+      z-index: 2;
+    }
+    .image-list button {
+      width: 100%;
+      border-radius: 0;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      background: transparent;
+      padding: 10px 12px;
+    }
+    .image-list button.active { background: var(--panel2); color: white; }
+    .small { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .viewer {
+      position: relative;
+      min-height: 0;
+      overflow: auto;
+      background: #030712;
+      padding: 16px;
+    }
+    .canvas-stage {
+      position: relative;
+      min-width: 100%;
+      min-height: 100%;
+    }
+    .canvas-wrap {
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+    canvas {
+      display: block;
+      background: #000;
+      image-rendering: auto;
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      position: sticky;
+      top: 0;
+      z-index: 3;
+    }
+    .right-content { padding: 10px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 6px 4px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    tr.selected { background: #164e63; }
+    tr.deleted { opacity: 0.4; text-decoration: line-through; }
+    .status {
+      min-height: 22px;
+      padding: 0 4px;
+      color: var(--muted);
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .help {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .pill {
+      display: inline-block;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 7px;
+      margin-left: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .scale-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .scale-panel label {
+      display: grid;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .scale-panel input {
+      width: 100%;
+      padding: 6px 8px;
+    }
+    .scale-panel button {
+      grid-column: 1 / -1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <input id="filePicker" type="file" accept=".tif,.tiff,.png,.jpg,.jpeg,.bmp" multiple hidden />
+    <input id="folderPicker" type="file" accept=".tif,.tiff,.png,.jpg,.jpeg,.bmp" webkitdirectory directory multiple hidden />
+    <input id="runFolderPicker" type="file" webkitdirectory directory multiple hidden />
+    <strong class="brand">AuNR@SiO2 自动识别 + 人工校正</strong>
+    <input id="inputPath" type="text" placeholder="输入图片路径或文件夹路径，例如 d:\my_project\..." />
+    <input id="runNameInput" type="text" placeholder="任务/保存文件夹名，可留空" />
+    <button id="browseFileBtn">选文件</button>
+    <button id="browseFolderBtn">选文件夹</button>
+    <select id="detectMode" title="识别模式">
+      <option value="rod_shell" selected>有膜椭圆/棒</option>
+      <option value="mixed_shell">有膜混合</option>
+      <option value="mixed_allow_no_shell">允许无膜混合</option>
+      <option value="square_shell">有膜方块</option>
+    </select>
+    <select id="runSelect" title="历史任务"></select>
+    <div class="header-actions">
+      <button id="runBtn" class="primary">开始识别</button>
+      <button id="loadRunBtn">打开任务</button>
+      <button id="openRunFolderBtn">打开标定文件夹</button>
+      <button id="exportBtn" class="ok">导出结果</button>
+      <button id="exportAsBtn" class="ok">另存为</button>
+      <div id="status" class="status"></div>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="panel-title">图片列表</div>
+      <div id="imageList" class="image-list"></div>
+    </aside>
+
+    <section>
+      <div class="toolbar">
+        <button id="viewOriginalBtn">原图</button>
+        <button id="viewAutoBtn">自动结果图</button>
+        <button id="zoomOutBtn">缩小</button>
+        <button id="zoomInBtn">放大</button>
+        <button id="fitBtn">适应宽度</button>
+        <span class="pill">模式：</span>
+        <button id="selectModeBtn">选择/删除</button>
+        <button id="addModeBtn">手动新增两条线</button>
+        <button id="addNoShellModeBtn">新增无外膜</button>
+        <button id="deleteBtn" class="danger">删除选中</button>
+        <button id="undoDeleteBtn">恢复选中</button>
+        <button id="saveBtn" class="ok">保存当前图</button>
+      </div>
+      <div class="viewer" id="viewer">
+        <div class="canvas-stage" id="canvasStage">
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="canvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <div class="panel-title">当前图片数据</div>
+      <div class="help">
+        删除：点击表格行或图上编号，再点“删除选中”。<br />
+        有外膜：先画内核宽度线，再画外膜宽度线。<br />
+        无外膜：点“新增无外膜”，只画内核宽度线。
+      </div>
+      <div class="scale-panel">
+        <label>识别标尺 nm
+          <input id="scaleNmInput" type="number" step="1" min="1" />
+        </label>
+        <label>标尺像素 px
+          <input id="scalePxInput" type="number" step="1" min="1" />
+        </label>
+        <label>换算 nm/px
+          <input id="nmPerPixelInput" type="number" step="0.000001" readonly />
+        </label>
+        <label>当前图
+          <input id="scaleImageInput" type="text" readonly />
+        </label>
+        <button id="applyScaleBtn" class="ok">应用标尺并重算当前图</button>
+      </div>
+      <div class="right-content">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>in</th>
+              <th>out</th>
+              <th>thick</th>
+              <th>分类</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const state = {
+      run: null,
+      imageIndex: -1,
+      mode: 'select',
+      view: 'original',
+      scale: 1,
+      selectedId: null,
+      image: new Image(),
+      imageLoaded: false,
+      drawing: null,
+      draggingEndpoint: null,
+      manualStep: 0,
+      manualLines: [],
+      addKind: 'with_shell',
+      selectedFiles: [],
+      saveTimer: null,
+      saving: false,
+      pendingSave: false,
+      pollTimer: null,
+    };
+
+    const el = id => document.getElementById(id);
+    const canvas = el('canvas');
+    const ctx = canvas.getContext('2d');
+
+    function setStatus(message) {
+      el('status').textContent = message || '';
+    }
+
+    async function api(path, body) {
+      if (window.location.protocol === 'file:') {
+        throw new Error('请先运行 manual_review_app.py，然后从 http://127.0.0.1:8000 打开页面。直接打开 index.html 不能使用选文件、识别和导出功能。');
+      }
+      let res;
+      try {
+        res = await fetch(path, {
+          method: body ? 'POST' : 'GET',
+          headers: body ? {'Content-Type': 'application/json'} : undefined,
+          body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch (err) {
+        throw new Error('连接不到本地服务。请确认 manual_review_app.py 正在运行，并从 http://127.0.0.1:8000 打开页面。');
+      }
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || '请求失败');
+      return data;
+    }
+
+    async function uploadRun(files) {
+      if (window.location.protocol === 'file:') {
+        throw new Error('请先运行 manual_review_app.py，然后从 http://127.0.0.1:8000 打开页面。');
+      }
+      const form = new FormData();
+      form.append('run_name', el('runNameInput').value.trim());
+      form.append('detect_mode', el('detectMode').value);
+      Array.from(files).forEach(file => {
+        form.append('files', file, file.webkitRelativePath || file.name);
+      });
+      let res;
+      try {
+        res = await fetch('/api/upload-run', {method: 'POST', body: form});
+      } catch (err) {
+        throw new Error('连接不到本地服务。请确认 manual_review_app.py 正在运行。');
+      }
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || '上传失败');
+      return data;
+    }
+
+    async function loadUploadedRun(files) {
+      const form = new FormData();
+      form.append('run_name', el('runNameInput').value.trim());
+      Array.from(files).forEach(file => {
+        form.append('files', file, file.webkitRelativePath || file.name);
+      });
+      let res;
+      try {
+        res = await fetch('/api/load-uploaded-run', {method: 'POST', body: form});
+      } catch (err) {
+        throw new Error('连接不到本地服务。请确认 manual_review_app.py 正在运行。');
+      }
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || '打开标定文件夹失败');
+      return data;
+    }
+
+    function currentImage() {
+      if (!state.run || state.imageIndex < 0) return null;
+      return state.run.images[state.imageIndex];
+    }
+
+    function countStats(image) {
+      const records = image.records || [];
+      const deleted = records.filter(r => r.status === 'deleted').length;
+      const manual = records.filter(r => r.status === 'manual_added').length;
+      const kept = records.length - deleted;
+      return {kept, deleted, manual};
+    }
+
+    function renderImageList() {
+      const list = el('imageList');
+      list.innerHTML = '';
+      if (!state.run) return;
+      state.run.images.forEach((image, index) => {
+        const stats = countStats(image);
+        const statusText = image.status === 'pending'
+          ? '待识别'
+          : image.status === 'error'
+            ? '识别出错'
+            : `保留 ${stats.kept} 删除 ${stats.deleted} 手动 ${stats.manual}`;
+        const btn = document.createElement('button');
+        btn.className = index === state.imageIndex ? 'active' : '';
+        btn.innerHTML = `<div>${image.image_name}</div><div class="small">${statusText}</div>`;
+        btn.onclick = () => selectImage(index);
+        list.appendChild(btn);
+      });
+    }
+
+    function updateProcessingStatus() {
+      if (!state.run || !state.run.processing) return;
+      const done = state.run.processed_count || 0;
+      const total = state.run.total_count || state.run.images.length || 0;
+      setStatus(`后台识别中：${done}/${total}，你可以先看已完成的图`);
+    }
+
+    function startPolling() {
+      clearInterval(state.pollTimer);
+      state.pollTimer = setInterval(async () => {
+        if (!state.run || !state.run.processing) {
+          clearInterval(state.pollTimer);
+          return;
+        }
+        try {
+          const currentName = currentImage() && currentImage().image_name;
+          const data = await api('/api/state');
+          if (!data.state) return;
+          state.run = data.state;
+          if (currentName) {
+            const nextIndex = state.run.images.findIndex(image => image.image_name === currentName);
+            if (nextIndex >= 0) state.imageIndex = nextIndex;
+          }
+          renderImageList();
+          renderTable();
+          renderScalePanel();
+          const image = currentImage();
+          if (image && image.status === 'done' && !state.imageLoaded) loadCurrentImage();
+          updateProcessingStatus();
+          if (!state.run.processing) setStatus('后台识别完成');
+        } catch (err) {
+          console.warn(err);
+        }
+      }, 2000);
+    }
+
+    async function refreshRuns() {
+      try {
+        const data = await api('/api/runs');
+        const select = el('runSelect');
+        select.innerHTML = '';
+        data.runs.forEach(run => {
+          const option = document.createElement('option');
+          option.value = run.run_dir;
+          option.textContent = `${run.name} | 图 ${run.image_count} | 目标 ${run.record_count} | ${run.first_image}`;
+          if (run.run_dir === data.active_run) option.selected = true;
+          select.appendChild(option);
+        });
+      } catch (err) {
+        console.warn(err);
+      }
+    }
+
+    function selectImage(index) {
+      if (currentImage()) saveCurrentImage(true).catch(console.warn);
+      state.imageIndex = index;
+      state.selectedId = null;
+      state.manualStep = 0;
+      state.manualLines = [];
+      loadCurrentImage();
+      renderImageList();
+      renderTable();
+      renderScalePanel();
+    }
+
+    function currentImageUrl() {
+      const image = currentImage();
+      if (!image) return '';
+      if (state.view === 'auto') return image.corrected_result_image_url || image.auto_result_image_url;
+      return image.original_display_url;
+    }
+
+    function loadCurrentImage() {
+      const url = currentImageUrl();
+      if (!url) return;
+      state.imageLoaded = false;
+      state.image = new Image();
+      state.image.onload = () => {
+        state.imageLoaded = true;
+        canvas.width = state.image.naturalWidth;
+        canvas.height = state.image.naturalHeight;
+        fitCanvasWidth(false);
+        draw();
+      };
+      state.image.src = url + '&t=' + Date.now();
+    }
+
+    function applyScale() {
+      const wrap = el('canvasWrap');
+      const stage = el('canvasStage');
+      const viewer = el('viewer');
+      const scaledWidth = canvas.width * state.scale;
+      const scaledHeight = canvas.height * state.scale;
+      const stageWidth = Math.max(viewer.clientWidth - 32, scaledWidth);
+      const stageHeight = Math.max(viewer.clientHeight - 32, scaledHeight);
+      const left = Math.max(0, (stageWidth - scaledWidth) / 2);
+      const top = Math.max(0, (stageHeight - scaledHeight) / 2);
+      stage.style.width = `${stageWidth}px`;
+      stage.style.height = `${stageHeight}px`;
+      wrap.style.left = `${left}px`;
+      wrap.style.top = `${top}px`;
+      wrap.style.width = `${scaledWidth}px`;
+      wrap.style.height = `${scaledHeight}px`;
+      canvas.style.width = `${scaledWidth}px`;
+      canvas.style.height = `${scaledHeight}px`;
+    }
+
+    function fitCanvasWidth(redraw = true) {
+      const viewer = el('viewer');
+      const viewerWidth = Math.max(320, viewer.clientWidth - 36);
+      const viewerHeight = Math.max(240, viewer.clientHeight - 36);
+      if (state.image.naturalWidth && state.image.naturalHeight) {
+        const sx = viewerWidth / state.image.naturalWidth;
+        const sy = viewerHeight / state.image.naturalHeight;
+        state.scale = Math.min(1, sx, sy);
+        applyScale();
+        requestAnimationFrame(() => {
+          viewer.scrollLeft = Math.max(0, (el('canvasStage').scrollWidth - viewer.clientWidth) / 2);
+          viewer.scrollTop = Math.max(0, (el('canvasStage').scrollHeight - viewer.clientHeight) / 2);
+        });
+      }
+      if (redraw) draw();
+    }
+
+    function draw() {
+      if (!state.imageLoaded) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(state.image, 0, 0);
+      if (state.view === 'original') drawRecords();
+      drawTempLines();
+    }
+
+    function drawRecords() {
+      const image = currentImage();
+      if (!image) return;
+      image.records.forEach(record => {
+        if (record.status === 'deleted') return;
+        const selected = String(record.label_id) === String(state.selectedId);
+        ctx.save();
+        ctx.lineWidth = selected ? 5 : 3;
+        ctx.strokeStyle = selected ? '#38bdf8' : '#facc15';
+        ctx.fillStyle = selected ? '#38bdf8' : '#facc15';
+        const cx = Number(record.center_x_px);
+        const cy = Number(record.center_y_px);
+        ctx.beginPath();
+        ctx.arc(cx, cy, selected ? 12 : 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText(String(record.label_id), cx + 10, cy - 10);
+        drawLine(record.black_line_px, '#ef4444', 4);
+        drawLine(record.outer_line_px, '#22d3ee', 3);
+        if (selected) drawEndpointHandles(record);
+        ctx.restore();
+      });
+    }
+
+    function drawEndpointHandles(record) {
+      const handles = getRecordHandles(record);
+      handles.forEach(handle => {
+        ctx.save();
+        ctx.fillStyle = handle.kind === 'black_line_px' ? '#ef4444' : '#22d3ee';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(handle.point[0], handle.point[1], 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    function drawLine(line, color, width) {
+      if (!line || line.length !== 2) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(line[0][0], line[0][1]);
+      ctx.lineTo(line[1][0], line[1][1]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawTempLines() {
+      state.manualLines.forEach((line, index) => drawLine(line, index === 0 ? '#ef4444' : '#22d3ee', 4));
+      if (state.drawing) drawLine([state.drawing.start, state.drawing.end], state.manualStep === 0 ? '#ef4444' : '#22d3ee', 4);
+    }
+
+    function renderTable() {
+      const body = el('recordsBody');
+      body.innerHTML = '';
+      const image = currentImage();
+      if (!image) {
+        renderScalePanel();
+        return;
+      }
+      image.records.forEach(record => {
+        const tr = document.createElement('tr');
+        tr.className = [
+          String(record.label_id) === String(state.selectedId) ? 'selected' : '',
+          record.status === 'deleted' ? 'deleted' : '',
+        ].join(' ');
+        tr.innerHTML = `
+          <td>${record.label_id}</td>
+          <td>${Number(record.black_width_nm).toFixed(2)}</td>
+          <td>${Number(record.outer_width_nm).toFixed(2)}</td>
+          <td>${Number(record.membrane_thickness_nm).toFixed(2)}</td>
+          <td>${record.category || 'with_shell'}</td>
+          <td>${record.status || 'auto'}</td>
+        `;
+        tr.onclick = () => {
+          state.selectedId = record.label_id;
+          draw();
+          renderTable();
+        };
+        body.appendChild(tr);
+      });
+      renderScalePanel();
+    }
+
+    function renderScalePanel() {
+      const image = currentImage();
+      if (!image) {
+        el('scaleNmInput').value = '';
+        el('scalePxInput').value = '';
+        el('nmPerPixelInput').value = '';
+        el('scaleImageInput').value = '';
+        return;
+      }
+      el('scaleNmInput').value = image.scale_nm || '';
+      el('scalePxInput').value = image.scale_bar_px || '';
+      el('nmPerPixelInput').value = image.nm_per_pixel ? Number(image.nm_per_pixel).toFixed(6) : '';
+      el('scaleImageInput').value = image.image_name || '';
+    }
+
+    function distancePx(line) {
+      if (!line || line.length !== 2) return null;
+      const dx = Number(line[1][0]) - Number(line[0][0]);
+      const dy = Number(line[1][1]) - Number(line[0][1]);
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function recalcRecordsForScale(image) {
+      const nm = Number(image && image.nm_per_pixel);
+      if (!nm || nm <= 0) return;
+      image.records.forEach(record => {
+        const blackPx = distancePx(record.black_line_px);
+        if (!blackPx) return;
+        const outerPxRaw = distancePx(record.outer_line_px);
+        const isNoShell = record.category === 'no_shell' || !outerPxRaw;
+        const outerPx = isNoShell ? blackPx : outerPxRaw;
+        const blackNm = blackPx * nm;
+        const outerNm = outerPx * nm;
+        record.black_width_nm = blackNm;
+        record.outer_width_nm = outerNm;
+        record.membrane_thickness_nm = isNoShell ? 0 : Math.max(0, (outerNm - blackNm) / 2);
+      });
+    }
+
+    function applyScaleToCurrentImage() {
+      const image = currentImage();
+      if (!image) return;
+      const scaleNm = Number(el('scaleNmInput').value);
+      const scalePx = Number(el('scalePxInput').value || image.scale_bar_px);
+      if (!scaleNm || scaleNm <= 0 || !scalePx || scalePx <= 0) {
+        alert('标尺 nm 和标尺像素必须是有效正数');
+        return;
+      }
+      image.scale_nm = scaleNm;
+      image.scale_bar_px = scalePx;
+      image.nm_per_pixel = scaleNm / scalePx;
+      recalcRecordsForScale(image);
+      renderScalePanel();
+      renderTable();
+      draw();
+      scheduleAutoSave();
+      setStatus(`已应用标尺：${scaleNm} nm / ${scalePx}px = ${image.nm_per_pixel.toFixed(6)} nm/px`);
+    }
+
+    function canvasPoint(evt) {
+      const rect = canvas.getBoundingClientRect();
+      return [
+        (evt.clientX - rect.left) / state.scale,
+        (evt.clientY - rect.top) / state.scale,
+      ];
+    }
+
+    function nearestRecord(point) {
+      const image = currentImage();
+      if (!image) return null;
+      let best = null;
+      let bestDist = Infinity;
+      image.records.forEach(record => {
+        const dx = Number(record.center_x_px) - point[0];
+        const dy = Number(record.center_y_px) - point[1];
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < bestDist) {
+          best = record;
+          bestDist = dist;
+        }
+      });
+      return bestDist <= 35 / state.scale ? best : null;
+    }
+
+    function getRecordHandles(record) {
+      const handles = [];
+      ['black_line_px', 'outer_line_px'].forEach(kind => {
+        const line = record[kind];
+        if (!line || line.length !== 2) return;
+        handles.push({record, kind, index: 0, point: line[0]});
+        handles.push({record, kind, index: 1, point: line[1]});
+      });
+      return handles;
+    }
+
+    function nearestEndpoint(point) {
+      const image = currentImage();
+      if (!image || state.selectedId == null) return null;
+      const record = image.records.find(r => String(r.label_id) === String(state.selectedId));
+      if (!record || record.status === 'deleted') return null;
+      let best = null;
+      let bestDist = Infinity;
+      getRecordHandles(record).forEach(handle => {
+        const dx = handle.point[0] - point[0];
+        const dy = handle.point[1] - point[1];
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < bestDist) {
+          best = handle;
+          bestDist = dist;
+        }
+      });
+      return bestDist <= 16 / state.scale ? best : null;
+    }
+
+    function updateRecordMeasurement(record) {
+      const image = currentImage();
+      const nm = Number(image && image.nm_per_pixel);
+      if (!nm || !record.black_line_px) return;
+      const blackNm = lineLength(record.black_line_px) * nm;
+      const isNoShell = record.category === 'no_shell' || !record.outer_line_px;
+      const outerNm = isNoShell ? blackNm : lineLength(record.outer_line_px) * nm;
+      const thickness = isNoShell ? 0 : (outerNm - blackNm) / 2;
+      record.black_width_nm = blackNm;
+      record.outer_width_nm = outerNm;
+      record.membrane_thickness_nm = thickness;
+      const center = lineCenter(isNoShell ? record.black_line_px : record.outer_line_px);
+      record.center_x_px = center[0];
+      record.center_y_px = center[1];
+      if (record.status === 'auto') record.status = 'edited';
+    }
+
+    canvas.addEventListener('mousedown', evt => {
+      const point = canvasPoint(evt);
+      if (state.mode === 'select') {
+        const endpoint = nearestEndpoint(point);
+        if (endpoint) {
+          state.draggingEndpoint = endpoint;
+          canvas.style.cursor = 'grabbing';
+          return;
+        }
+        const record = nearestRecord(point);
+        if (record) {
+          state.selectedId = record.label_id;
+          draw();
+          renderTable();
+        }
+        return;
+      }
+      state.drawing = {start: point, end: point};
+      draw();
+    });
+
+    canvas.addEventListener('mousemove', evt => {
+      const point = canvasPoint(evt);
+      if (state.draggingEndpoint) {
+        const {record, kind, index} = state.draggingEndpoint;
+        record[kind][index] = point;
+        updateRecordMeasurement(record);
+        renderTable();
+        draw();
+        return;
+      }
+      if (state.mode === 'select') {
+        canvas.style.cursor = nearestEndpoint(point) ? 'grab' : 'default';
+      }
+      if (!state.drawing) return;
+      state.drawing.end = point;
+      draw();
+    });
+
+    canvas.addEventListener('mouseup', () => {
+      if (state.draggingEndpoint) {
+        state.draggingEndpoint = null;
+        canvas.style.cursor = 'default';
+        renderImageList();
+        renderTable();
+        draw();
+        scheduleAutoSave();
+        return;
+      }
+      if (!state.drawing) return;
+      state.manualLines.push([state.drawing.start, state.drawing.end]);
+      state.drawing = null;
+      const requiredLines = state.addKind === 'no_shell' ? 1 : 2;
+      if (state.manualLines.length === requiredLines) addManualRecord();
+      draw();
+    });
+
+    function lineLength(line) {
+      const dx = line[0][0] - line[1][0];
+      const dy = line[0][1] - line[1][1];
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function lineCenter(line) {
+      return [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2];
+    }
+
+    function addManualRecord() {
+      const image = currentImage();
+      const nm = Number(image.nm_per_pixel);
+      if (!nm) {
+        alert('这张图没有识别到标尺，不能手动换算 nm');
+        state.manualLines = [];
+        return;
+      }
+      const blackLine = state.manualLines[0];
+      const blackNm = lineLength(blackLine) * nm;
+      const isNoShell = state.addKind === 'no_shell';
+      const outerLine = isNoShell ? null : state.manualLines[1];
+      const outerNm = isNoShell ? blackNm : lineLength(outerLine) * nm;
+      const thickness = isNoShell ? 0 : (outerNm - blackNm) / 2;
+      if (!isNoShell && thickness <= 0) {
+        alert('外膜宽度必须大于内核宽度');
+        state.manualLines = [];
+        return;
+      }
+      const nextManual = image.records.filter(r => String(r.label_id).startsWith('M')).length + 1;
+      const center = lineCenter(isNoShell ? blackLine : outerLine);
+      image.records.push({
+        image_name: image.image_name,
+        label_id: `M${nextManual}`,
+        black_width_nm: blackNm,
+        outer_width_nm: outerNm,
+        membrane_thickness_nm: thickness,
+        center_x_px: center[0],
+        center_y_px: center[1],
+        status: 'manual_added',
+        source: 'manual',
+        category: isNoShell ? 'no_shell' : 'with_shell',
+        object_shape: 'manual',
+        black_line_px: blackLine,
+        outer_line_px: outerLine,
+      });
+      state.manualLines = [];
+      state.mode = 'select';
+      state.addKind = 'with_shell';
+      renderImageList();
+      renderTable();
+      draw();
+      scheduleAutoSave();
+    }
+
+    function scheduleAutoSave() {
+      clearTimeout(state.saveTimer);
+      state.saveTimer = setTimeout(() => saveCurrentImage(true).catch(console.warn), 500);
+    }
+
+    async function saveCurrentImage(silent = false) {
+      const image = currentImage();
+      if (!image) return;
+      if (state.saving) {
+        state.pendingSave = true;
+        return;
+      }
+      state.saving = true;
+      const savedImageName = image.image_name;
+      let data;
+      try {
+        data = await api('/api/save-image', {
+          image_name: image.image_name,
+          records: image.records,
+          scale_nm: image.scale_nm,
+          nm_per_pixel: image.nm_per_pixel,
+          scale_bar_px: image.scale_bar_px,
+        });
+      } finally {
+        state.saving = false;
+      }
+      state.run = data.state;
+      const currentName = currentImage() && currentImage().image_name;
+      if (currentName === savedImageName) {
+        const index = state.run.images.findIndex(item => item.image_name === savedImageName);
+        state.imageIndex = index;
+      }
+      if (!silent) setStatus('已保存当前图片');
+      renderImageList();
+      renderTable();
+      renderScalePanel();
+      if (state.pendingSave) {
+        state.pendingSave = false;
+        scheduleAutoSave();
+      }
+    }
+
+    el('runBtn').onclick = async () => {
+      const inputPath = el('inputPath').value.trim();
+      if (!inputPath) return alert('请输入图片或文件夹路径');
+      setStatus('正在自动识别，请等待...');
+      el('runBtn').disabled = true;
+      try {
+        const data = await api('/api/run', {input_path: inputPath, run_name: el('runNameInput').value.trim()});
+        state.run = data.state;
+        state.imageIndex = 0;
+        setStatus('自动识别完成');
+        refreshRuns();
+        renderImageList();
+        renderTable();
+        loadCurrentImage();
+      } catch (err) {
+        alert(err.message);
+        setStatus('识别失败');
+      } finally {
+        el('runBtn').disabled = false;
+      }
+    };
+
+    async function pickInput(kind) {
+      setStatus(kind === 'folder' ? '请选择图片文件夹...' : '请选择图片文件...');
+      try {
+        const data = await api('/api/pick-input', {kind});
+        if (data.path) {
+          el('inputPath').value = data.path;
+          setStatus(`已选择：${data.path}`);
+        } else {
+          setStatus('已取消选择');
+        }
+      } catch (err) {
+        alert(err.message);
+        setStatus('选择失败');
+      }
+    }
+
+    function setSelectedFiles(files, label) {
+      state.selectedFiles = Array.from(files || []);
+      if (state.selectedFiles.length) {
+        el('inputPath').value = '';
+        setStatus(`${label}：已选择 ${state.selectedFiles.length} 个文件，点击“自动识别”开始`);
+      } else {
+        setStatus('已取消选择');
+      }
+    }
+
+    el('filePicker').onchange = event => setSelectedFiles(event.target.files, '文件');
+    el('folderPicker').onchange = event => setSelectedFiles(event.target.files, '文件夹');
+    el('browseFileBtn').onclick = () => el('filePicker').click();
+    el('browseFolderBtn').onclick = () => el('folderPicker').click();
+    el('openRunFolderBtn').onclick = () => el('runFolderPicker').click();
+    el('runFolderPicker').onchange = async event => {
+      const files = event.target.files;
+      if (!files || !files.length) return;
+      setStatus('正在打开标定文件夹...');
+      try {
+        const data = await loadUploadedRun(files);
+        state.run = data.state;
+        state.imageIndex = 0;
+        state.selectedId = null;
+        renderImageList();
+        renderTable();
+        loadCurrentImage();
+        refreshRuns();
+        setStatus('已打开标定文件夹');
+      } catch (err) {
+        alert(err.message);
+        setStatus('打开标定文件夹失败');
+      } finally {
+        el('runFolderPicker').value = '';
+      }
+    };
+
+    el('runBtn').onclick = async () => {
+      const inputPath = el('inputPath').value.trim();
+      const files = state.selectedFiles || [];
+      if (!inputPath && files.length === 0) return alert('请选择图片文件，或输入图片/文件夹路径');
+      setStatus('正在创建任务，随后会逐张识别...');
+      el('runBtn').disabled = true;
+      try {
+        const data = files.length > 0 ? await uploadRun(files) : await api('/api/run', {
+          input_path: inputPath,
+          run_name: el('runNameInput').value.trim(),
+          detect_mode: el('detectMode').value,
+        });
+        state.run = data.state;
+        state.imageIndex = 0;
+        state.selectedFiles = [];
+        el('filePicker').value = '';
+        el('folderPicker').value = '';
+        setStatus('任务已创建，后台开始逐张识别');
+        refreshRuns();
+        renderImageList();
+        renderTable();
+        loadCurrentImage();
+        startPolling();
+      } catch (err) {
+        alert(err.message);
+        setStatus('识别失败');
+      } finally {
+        el('runBtn').disabled = false;
+      }
+    };
+
+    el('loadRunBtn').onclick = async () => {
+      const runDir = el('runSelect').value;
+      if (!runDir) return alert('没有可打开的任务');
+      try {
+        const data = await api('/api/load-run', {run_dir: runDir});
+        state.run = data.state;
+        state.imageIndex = 0;
+        state.selectedId = null;
+        renderImageList();
+        renderTable();
+        loadCurrentImage();
+        setStatus('已打开任务');
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    el('exportBtn').onclick = async () => {
+      setStatus('正在导出...');
+      try {
+        if (currentImage()) await saveCurrentImage();
+        const data = await api('/api/export', {});
+        setStatus(`导出完成，共 ${data.result.count} 条：${data.result.xlsx || data.result.final_csv}`);
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    function fileUrl(path) {
+      return '/file?path=' + encodeURIComponent(String(path || '').replaceAll('\\', '/'));
+    }
+
+    async function savePathWithBrowser(path, suggestedName) {
+      const res = await fetch(fileUrl(path));
+      if (!res.ok) throw new Error('下载导出文件失败');
+      const blob = await res.blob();
+      if (window.showSaveFilePicker) {
+        const handle = await window.showSaveFilePicker({
+          suggestedName,
+          types: [{
+            description: 'Excel workbook',
+            accept: {'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']},
+          }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return handle.name;
+      }
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = suggestedName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return suggestedName;
+    }
+
+    el('exportAsBtn').onclick = async () => {
+      setStatus('请选择另存为位置...');
+      try {
+        if (currentImage()) await saveCurrentImage();
+        const data = await api('/api/export', {});
+        const saved = await savePathWithBrowser(data.result.xlsx, 'corrected_measurements.xlsx');
+        setStatus(`已另存为：${saved}`);
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          setStatus('已取消另存为');
+        } else {
+          alert(err.message);
+          setStatus('另存为失败');
+        }
+      }
+    };
+
+    el('viewOriginalBtn').onclick = () => { state.view = 'original'; loadCurrentImage(); };
+    el('viewAutoBtn').onclick = () => { state.view = 'auto'; loadCurrentImage(); };
+    el('zoomInBtn').onclick = () => { state.scale *= 1.25; applyScale(); };
+    el('zoomOutBtn').onclick = () => { state.scale /= 1.25; applyScale(); };
+    el('fitBtn').onclick = () => fitCanvasWidth();
+    el('selectModeBtn').onclick = () => { state.mode = 'select'; setStatus('选择模式'); };
+    el('addModeBtn').onclick = () => { state.mode = 'add'; state.addKind = 'with_shell'; state.manualLines = []; setStatus('新增模式：先画内核宽度线，再画外膜宽度线'); };
+    el('addNoShellModeBtn').onclick = () => { state.mode = 'add'; state.addKind = 'no_shell'; state.manualLines = []; setStatus('无外膜新增：只画内核宽度线'); };
+    el('deleteBtn').onclick = () => {
+      const image = currentImage();
+      if (!image || state.selectedId == null) return;
+      const record = image.records.find(r => String(r.label_id) === String(state.selectedId));
+      if (record) record.status = 'deleted';
+      renderImageList();
+      renderTable();
+      draw();
+      scheduleAutoSave();
+    };
+    el('undoDeleteBtn').onclick = () => {
+      const image = currentImage();
+      if (!image || state.selectedId == null) return;
+      const record = image.records.find(r => String(r.label_id) === String(state.selectedId));
+      if (record && record.status === 'deleted') record.status = record.source === 'manual' ? 'manual_added' : 'auto';
+      renderImageList();
+      renderTable();
+      draw();
+      scheduleAutoSave();
+    };
+    el('applyScaleBtn').onclick = applyScaleToCurrentImage;
+    el('saveBtn').onclick = saveCurrentImage;
+
+    api('/api/state').then(data => {
+      if (data.state) {
+        state.run = data.state;
+        state.imageIndex = 0;
+        renderImageList();
+        renderTable();
+        loadCurrentImage();
+      }
+      refreshRuns();
+    }).catch(() => {});
+
+    window.addEventListener('resize', () => {
+      if (state.imageLoaded) fitCanvasWidth();
+    });
+  </script>
+</body>
+</html>

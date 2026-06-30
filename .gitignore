@@ -1,0 +1,30 @@
+# Experimental inputs and generated outputs
+archives/
+extracted_tif/
+batch_results*/
+manual_review/runs/
+
+# Large third-party models/tools (not redistributed)
+external_tools/
+*.pt
+*.pth
+*.onnx
+*.h5
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporary exports
+*.xlsx
+*.csv
+!examples/*.csv
+
